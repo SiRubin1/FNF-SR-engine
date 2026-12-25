@@ -49,6 +49,27 @@ class ColorSwap {
 		shader.forceColor.value = [false];
 		shader.forcedColor.value = [1.0, 1.0, 1.0];
 	}
+	
+	static var shared:Map<Int, ColorSwap> = new Map<Int, ColorSwap>();
+
+	public static function getShared(hue:Float, saturation:Float, brightness:Float):ColorSwap
+	{
+		var h:Int = Math.round(hue * 360) + 360;
+		var s:Int = Math.round(saturation * 100) + 100;
+		var b:Int = Math.round(brightness * 100) + 100;
+		var key:Int = (h * 201 + s) * 201 + b;
+
+		var cs:ColorSwap = shared.get(key);
+		if (cs == null)
+		{
+			cs = new ColorSwap();
+			cs.hue = hue;
+			cs.saturation = saturation;
+			cs.brightness = brightness;
+			shared.set(key, cs);
+		}
+		return cs;
+	}
 }
 
 class ColorSwapShader extends FlxShader {

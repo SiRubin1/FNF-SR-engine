@@ -69,6 +69,18 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 			'bool');
 		addOption(option);
 
+		var option:Option = new Option('Fix Note Skipping',
+   		    "If unchecked, notes are removed the way Psych Engine does it.\nCan make notes skip and linger at low FPS or with many notes, may be laggier due to longer lasting notes",
+		    'fixNoteSkipping',
+ 		    'bool');
+		addOption(option);
+
+		var option:Option = new Option('Fix Opponent Hit Delay',
+			"If unchecked, opponent notes are hit one frame late, like Psych Engine.",
+			'fixOpponentDelay',
+			'bool');
+		addOption(option);
+
 		var option:Option = new Option('Hitsound Volume',
 			'Funny notes does \"Tick!\" when you hit them."',
 			'hitsoundVolume',

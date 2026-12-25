@@ -130,6 +130,8 @@ class PlayState extends MusicBeatState
 
 	public var notes:FlxTypedGroup<Note>;
 	public var unspawnNotes:Array<Note> = [];
+	var inNoteLoop:Bool = false;
+	var pendingInvalidate:Array<Note> = [];
 	public var unspawnDatas:Array<ChartNoteData> = []; // ADD THIS
 	public var eventNotes:Array<EventNote> = [];
 	public var spawnIndex:Int = 0;
@@ -269,6 +271,9 @@ class PlayState extends MusicBeatState
 	var peakNPS:Int = 0;
 	var npsArray:Array<Float> = [];
 
+	var notePool:Array<Note> = [];
+	var notePoolSize:Int = 64; // pre-allocate 64 notes
+
 	var timeTxt:FlxText;
 	var scoreTxtTween:FlxTween;
 
@@ -336,11 +341,19 @@ class PlayState extends MusicBeatState
 
 	override public function create()
 	{
+		trace('fixNoteSkipping = ' + ClientPrefs.data.fixNoteSkipping);
 		// trace('Playback Rate: ' + playbackRate);
 		Paths.clearStoredMemory();
 
 		if (ClientPrefs.data.disableGC)
 			cpp.vm.Gc.setMinimumFreeSpace(1024 * 1024 * 1024 * 16); // 16GB before GC triggers;
+
+		for (i in 0...notePoolSize) {
+			var poolNote:Note = new Note(0, i % 4, null);
+			poolNote.kill();
+			notePool.push(poolNote);
+			add(poolNote);
+		}
 
 		// for lua
 		instance = this;
@@ -1099,6 +1112,14 @@ class PlayState extends MusicBeatState
 		opponentStrums = new FlxTypedGroup<StrumNote>();
 		playerStrums = new FlxTypedGroup<StrumNote>();
 
+				notePoolSize = Std.int(Math.max(64, Math.ceil(500 / playbackRate)));
+				for (i in 0...notePoolSize) {
+					var poolNote:Note = new Note(0, i % 4, null);
+					poolNote.kill();
+					notePool.push(poolNote);
+					add(poolNote);
+				}
+
 		generateSong(SONG.song);
 
 		noteGroup.add(grpNoteSplashes);
@@ -1176,14 +1197,16 @@ class PlayState extends MusicBeatState
 		npsText.visible = !ClientPrefs.data.hideHud;
 		uiGroup.add(npsText);
 
-		errorBar = new FlxSprite(0, timeBar.y + timeBar.height + 4).makeGraphic(400, 6, 0xFF444444);
+		errorBar = new FlxSprite(0, timeBar.y + timeBar.height + 8).makeGraphic(400, 6, 0xFF444444);
 		errorBar.screenCenter(X);
+		errorBar.x -= 5;
 		errorBar.scrollFactor.set();
 		errorBar.visible = ClientPrefs.data.hitErrorBar;
 		uiGroup.add(errorBar);
 
-		errorDot = new FlxSprite(0, timeBar.y + timeBar.height + 1).makeGraphic(6, 12, 0xFFFFFFFF);
+		errorDot = new FlxSprite(0, timeBar.y + timeBar.height + 5).makeGraphic(6, 12, 0xFFFFFFFF);
 		errorDot.screenCenter(X);
+		errorDot.x -= 5;
 		errorDot.scrollFactor.set();
 		errorDot.visible = ClientPrefs.data.hitErrorBar;
 		uiGroup.add(errorDot);
@@ -1418,6 +1441,11 @@ class PlayState extends MusicBeatState
 		Paths.clearUnusedMemory();
 
 		CustomFadeTransition.nextCamera = camOther;
+		if (ClientPrefs.data.disableGC) {
+			MemoryUtil.enable();
+			MemoryUtil.collect(true);
+			MemoryUtil.disable();
+		}
 	}
 
 	#if (!flash && sys)
@@ -2341,6 +2369,8 @@ class PlayState extends MusicBeatState
 
 	public function clearNotesBefore(time:Float)
 	{
+		while (spawnIndex < unspawnDatas.length && unspawnDatas[spawnIndex].time < time)
+			spawnIndex++;
 		var i:Int = unspawnNotes.length - 1;
 		while (i >= 0)
 		{
@@ -2907,6 +2937,13 @@ class PlayState extends MusicBeatState
 
 		super.closeSubState();
 	}
+	
+	function getAutoSpawnTime():Float
+	{
+		var distance:Float = ClientPrefs.data.downScroll ? strumLine.y + Note.swagWidth : FlxG.height - strumLine.y;
+		distance += 20; // small margin so notes are never visible when they pop in
+		return distance / (0.45 * songSpeed);
+	}
 
 	override public function onFocus():Void
 	{
@@ -3285,9 +3322,7 @@ class PlayState extends MusicBeatState
 
 		if (unspawnDatas.length > 0 || unspawnNotes[0] != null)
 		{
-			var time:Float = spawnTime;
-			if (songSpeed < 1)
-				time /= songSpeed;
+			var time:Float = getAutoSpawnTime();
 
 			var spawnStart = haxe.Timer.stamp();
 			while (spawnIndex < unspawnDatas.length && unspawnDatas[spawnIndex].time - Conductor.songPosition < time * 2)
@@ -3369,8 +3404,7 @@ class PlayState extends MusicBeatState
 			// Original spawn logic
 			if (unspawnNotes[0] != null)
 			{
-				if (unspawnNotes[0].multSpeed < 1)
-					time /= unspawnNotes[0].multSpeed;
+				time /= unspawnNotes[0].multSpeed;
 
 				while (unspawnNotes.length > 0 && (unspawnNotes[0].spawnTime > 0 ? unspawnNotes[0].spawnTime : unspawnNotes[0].strumTime) - Conductor.songPosition < time)
 				{
@@ -3404,6 +3438,8 @@ class PlayState extends MusicBeatState
 		if (startedCountdown)
 		{
 			var fakeCrochet:Float = (60 / SONG.bpm) * 1000;
+			
+			inNoteLoop = ClientPrefs.data.fixNoteSkipping;
 			notes.forEachAlive(function(daNote:Note)
 			{
 				var strumGroup:FlxTypedGroup<StrumNote> = playerStrums;
@@ -3456,7 +3492,13 @@ class PlayState extends MusicBeatState
 						daNote.y += 27.5 * ((SONG.bpm / 100) - 1) * (songSpeed - 1);
 					}
 				}
-
+				
+				if (ClientPrefs.data.fixOpponentDelay && !daNote.mustPress && !daNote.wasGoodHit
+					&& daNote.strumTime < Conductor.songPosition + (Conductor.safeZoneOffset * daNote.earlyHitMult)
+					&& ((daNote.isSustainNote && daNote.prevNote.wasGoodHit) || daNote.strumTime <= Conductor.songPosition))
+				{
+					daNote.wasGoodHit = true;
+				}
 				if (!daNote.mustPress && daNote.wasGoodHit && !daNote.hitByOpponent && !daNote.ignoreNote)
 					opponentNoteHit(daNote);
 
@@ -3492,6 +3534,13 @@ class PlayState extends MusicBeatState
 					invalidateNote(daNote);
 				}
 			});
+			inNoteLoop = ClientPrefs.data.fixNoteSkipping;                         
+			for (n in pendingInvalidate)                
+			{
+				notes.remove(n, true);
+				n.destroy();
+			}
+			pendingInvalidate.resize(0);                
 		}
 		else
 		{
@@ -4795,6 +4844,7 @@ class PlayState extends MusicBeatState
 	function noteMiss(daNote:Note):Void
 	{ // You didn't hit the key and let it go offscreen, also used by Hurt Notes
 		// Dupe note remove
+		var dupes:Array<Note> = [];
 		notes.forEachAlive(function(note:Note)
 		{
 			if (daNote != note
@@ -4803,11 +4853,11 @@ class PlayState extends MusicBeatState
 				&& daNote.isSustainNote == note.isSustainNote
 				&& Math.abs(daNote.strumTime - note.strumTime) < 1)
 			{
-				note.kill();
-				notes.remove(note, true);
-				note.destroy();
+				dupes.push(note);
 			}
 		});
+		for (d in dupes)
+			invalidateNote(d);
 		combo = 0;
 		health -= daNote.missHealth * healthLoss;
 
@@ -4937,9 +4987,7 @@ class PlayState extends MusicBeatState
 
 		if (!note.isSustainNote)
 		{
-			note.kill();
-			notes.remove(note, true);
-			note.destroy();
+			invalidateNote(note);
 		}
 	}
 
@@ -5046,7 +5094,6 @@ class PlayState extends MusicBeatState
 		}
 		else
 		{
-			trace('disableNoteGlow: ' + ClientPrefs.data.disableNoteGlow);
 			var spr = playerStrums.members[note.noteData];
 			if (spr != null)
 				spr.playAnim(ClientPrefs.data.disableNoteGlow ? 'static' : 'confirm', true);
@@ -5065,6 +5112,13 @@ class PlayState extends MusicBeatState
 
 	public function invalidateNote(note:Note)
 	{
+		if (inNoteLoop)
+		{
+			if (!note.exists) return; // already queued
+			note.kill(); // loop skips it from now on
+			pendingInvalidate.push(note);
+			return;
+		}
 		note.kill();
 		notes.remove(note, true);
 		note.destroy();
@@ -5653,6 +5707,35 @@ class PlayState extends MusicBeatState
 			if (unlock)
 				Achievements.unlock(name);
 		}
+	}
+	function getPooledNote(strumTime:Float, noteData:Int, ?prevNote:Note):Note {
+		for (note in notePool) {
+			if (!note.alive) {
+				note.revive();
+				note.strumTime = strumTime;
+				note.noteData = noteData % 4;
+				note.spawned = false;
+				note.wasGoodHit = false;
+				note.tooLate = false;
+				note.canBeHit = false;
+				note.prevNote = prevNote ?? note;
+				return note;
+			}
+		}
+		// Pool exhausted, create new note
+		var note:Note = new Note(strumTime, noteData, prevNote);
+		notePool.push(note);
+		return note;
+	}
+	function returnNoteToPool(note:Note):Void {
+		if (note.isSustainNote) {
+			// Don't pool sustain notes
+			notes.remove(note, true);
+			note.destroy();
+			return;
+		}
+		note.kill();
+		notes.remove(note, true);
 	}
 	#end
 

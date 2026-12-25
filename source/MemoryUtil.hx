@@ -1,4 +1,4 @@
-package mikolka.funkin.utils;
+package;
 
 /**
  * Utilities for working with the garbage collector.

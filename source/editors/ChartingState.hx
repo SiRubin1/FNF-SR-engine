@@ -234,9 +234,17 @@ class ChartingState extends MusicBeatState
 
 	var text:String = "";
 	public static var vortex:Bool = false;
+	var lastRightMouseStep:Int = -1;
+	var lastRightMouseCol:Int = -1;
 	public var mouseQuant:Bool = false;
+	
 	override function create()
 	{
+		if (ClientPrefs.data.disableGC) {
+			MemoryUtil.enable();
+			MemoryUtil.collect(true);
+			MemoryUtil.disable();
+		}
 		if (PlayState.SONG != null)
 			_song = PlayState.SONG;
 		else
@@ -1622,6 +1630,11 @@ class ChartingState extends MusicBeatState
 			dummyArrow.visible = false;
 		}
 
+		var lastMouseStep:Int = -1;
+		var lastMouseCol:Int = -1;
+		var lastRightMouseStep:Int = -1;
+		var lastRightMouseCol:Int = -1;
+
 		if (FlxG.mouse.justPressed)
 		{
 			if (FlxG.mouse.overlaps(curRenderedNotes))
@@ -1642,7 +1655,6 @@ class ChartingState extends MusicBeatState
 						}
 						else
 						{
-							//trace('tryin to delete note...');
 							deleteNote(note);
 						}
 					}
@@ -1659,6 +1671,63 @@ class ChartingState extends MusicBeatState
 					addNote();
 				}
 			}
+		}
+
+		if (FlxG.mouse.pressedRight)
+		{
+			if (FlxG.mouse.x > gridBG.x
+				&& FlxG.mouse.x < gridBG.x + gridBG.width
+				&& FlxG.mouse.y > gridBG.y
+				&& FlxG.mouse.y < gridBG.y + (GRID_SIZE * getSectionBeats() * 4) * zoomList[curZoom])
+			{
+				var gridmult:Float = GRID_SIZE / (quantization / 16);
+				var newMouseStep:Int = Math.floor((FlxG.mouse.y - gridBG.y) / gridmult);
+				var newMouseCol:Int = Math.floor((FlxG.mouse.x - gridBG.x) / GRID_SIZE);
+
+				if (lastRightMouseStep == -1) {
+					lastRightMouseStep = newMouseStep;
+					lastRightMouseCol = newMouseCol;
+				}
+
+				var steps:Int = Std.int(Math.abs(newMouseStep - lastRightMouseStep));
+				var maxSteps:Int = steps + 1;
+				trace('newMouseStep: ' + newMouseStep + ' lastRightMouseStep: ' + lastRightMouseStep + ' steps: ' + steps + ' maxSteps: ' + maxSteps);
+
+				for (i in 0...maxSteps)
+				{
+					var t:Float = maxSteps <= 1 ? 0 : i / (maxSteps - 1);
+					var interpStep:Int = Math.round(lastRightMouseStep + (newMouseStep - lastRightMouseStep) * t);
+					var interpCol:Int = Math.round(lastRightMouseCol + (newMouseCol - lastRightMouseCol) * t);
+
+					dummyArrow.y = gridBG.y + interpStep * gridmult;
+
+					var noteStrum = getStrumTime(dummyArrow.y * (getSectionBeats() / 4), false) + sectionStartTime();
+					var noteData = interpCol - 1;
+
+					var overlaps:Bool = false;
+					for (note in _song.notes[curSec].sectionNotes)
+					{
+						if (note[1] == noteData && Math.abs(note[0] - noteStrum) < 1)
+						{
+							overlaps = true;
+							break;
+						} 
+					}
+					if (!overlaps && noteData > -1 && noteData < 8)
+					{
+						addNote(noteStrum, Std.int(noteData));
+					}
+				}
+
+				lastRightMouseStep = newMouseStep;
+				lastRightMouseCol = newMouseCol;
+			}
+		}
+
+		if (FlxG.mouse.justReleasedRight)
+		{
+			lastRightMouseStep = -1;
+			lastRightMouseCol = -1;
 		}
 
 		var blockInput:Bool = false;

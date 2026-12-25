@@ -130,9 +130,9 @@ class Note extends FlxSprite
 		noteSplashTexture = PlayState.SONG.splashSkin;
 		if (noteData > -1 && noteData < ClientPrefs.data.arrowHSV.length)
 		{
-			colorSwap.hue = ClientPrefs.data.arrowHSV[noteData][0] / 360;
-			colorSwap.saturation = ClientPrefs.data.arrowHSV[noteData][1] / 100;
-			colorSwap.brightness = ClientPrefs.data.arrowHSV[noteData][2] / 100;
+			setColorSwap(ClientPrefs.data.arrowHSV[noteData][0] / 360,
+				ClientPrefs.data.arrowHSV[noteData][1] / 100,
+				ClientPrefs.data.arrowHSV[noteData][2] / 100);
 		}
 
 		if (noteData > -1 && noteType != value)
@@ -143,9 +143,7 @@ class Note extends FlxSprite
 					ignoreNote = mustPress;
 					reloadNote('HURT');
 					noteSplashTexture = 'HURTnoteSplashes';
-					colorSwap.hue = 0;
-					colorSwap.saturation = 0;
-					colorSwap.brightness = 0;
+					setColorSwap(0, 0, 0);
 					lowPriority = true;
 
 					if (isSustainNote)
@@ -173,6 +171,12 @@ class Note extends FlxSprite
 		return value;
 	}
 
+	public function setColorSwap(h:Float, s:Float, b:Float):Void
+	{
+		colorSwap = ColorSwap.getShared(h, s, b);
+		shader = colorSwap.shader;
+	}
+
 	public function new(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false, ?inEditor:Bool = false)
 	{
 		super();
@@ -196,8 +200,7 @@ class Note extends FlxSprite
 		if (noteData > -1)
 		{
 			texture = '';
-			colorSwap = new ColorSwap();
-			shader = colorSwap.shader;
+			setColorSwap(0, 0, 0);
 
 			x += swagWidth * (noteData);
 			if (!isSustainNote && noteData > -1 && noteData < 4)

@@ -41,7 +41,7 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 		optionsArray.push(goption);
 
 		var option:GameplayOption = new GameplayOption('Scroll Speed', 'scrollspeed', 'float', 1);
-		option.scrollSpeed = 10.0;
+		option.scrollSpeed = 100.0;
 		option.minValue = 0.05;
 		option.changeValue = 0.05;
 		option.decimals = 2;
@@ -247,13 +247,13 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 											if (curOption.getValue() == "constant")
 											{
 												oOption.displayFormat = "%v";
-												oOption.maxValue = 6;
+												oOption.maxValue = 1000;
 											}
 											else
 											{
 												oOption.displayFormat = "%vX";
-												oOption.maxValue = 3;
-												if(oOption.getValue() > 3) oOption.setValue(3);
+												oOption.maxValue = 1000;
+												if(oOption.getValue() > 1000) oOption.setValue(1000);
 											}
 											updateTextFrom(oOption);
 										}
