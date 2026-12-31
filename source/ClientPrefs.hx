@@ -9,6 +9,7 @@ class SaveVariables {
 	// -- BEHAVIOR OPTIONS -- //
 	public var autoPause:Bool = true;
 	public var clearGhostNotes:Bool = true;
+	public var chartRenderLimit:Bool = true;
 	public var fixNoteSkipping:Bool = true;
 	public var fixOpponentDelay:Bool = true;
 	public var showFPS:Bool = true;
@@ -31,7 +32,9 @@ class SaveVariables {
 	public var safeFrames:Float = 10;
 
 	// -- VISUAL OPTIONS -- //
+	public var graphQuality:Int = 150;
 	public var hideHud:Bool = false;
+	public var judgementCounter:Bool = true;
 	public var noteSplashes:Bool = true;
 	public var noteQuantization:Bool = false;
 	public var disableNoteGlow:Bool = false;

@@ -70,6 +70,21 @@ class ColorSwap {
 		}
 		return cs;
 	}
+
+	static var forced:Map<Int, ColorSwap> = new Map<Int, ColorSwap>();
+
+	public static function getForced(rgb:Int):ColorSwap
+	{
+		var cs:ColorSwap = forced.get(rgb);
+		if (cs == null)
+		{
+			cs = new ColorSwap();
+			cs.forcedColor = FlxColor.fromInt(0xFF000000 | rgb);
+			cs.forceColor = true;
+			forced.set(rgb, cs);
+		}
+		return cs;
+	}
 }
 
 class ColorSwapShader extends FlxShader {
@@ -175,7 +190,13 @@ class ColorSwapShader extends FlxShader {
 			}
 
 			if (forceColor) {
-				color = vec4(forcedColor * color.a, swagColor[3]);
+				// recolor only the saturated fill, so outlines and shading stay
+				vec3 src = rgb2hsv(color.rgb);
+				vec3 target = rgb2hsv(forcedColor);
+				if (src.y > 0.25) {
+					float s = target.y * min(1.0, src.y * 1.4);
+					color = vec4(hsv2rgb(vec3(target.x, s, src.z * target.z)), color.a);
+				}
 			} else {
 				color = vec4(hsv2rgb(vec3(swagColor[0], swagColor[1], swagColor[2])), swagColor[3]);
 			}	

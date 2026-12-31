@@ -29,6 +29,7 @@ typedef SwagSong =
 	var arrowSkin:String;
 	var splashSkin:String;
 	var validScore:Bool;
+	@:optional var mania:Int;
 }
 
 
@@ -41,6 +42,7 @@ typedef SwagSong =
 	public var strumLine: Null<Int> = null;
 	public var isGfNote: Null<Bool> = null;
 	public var sLen: Null<Float> = null;
+	public var color: Int = -1;
 
 	public function dispose() {
 		// will be cleared by the GC later
@@ -108,7 +110,7 @@ class Song
 		this.bpm = bpm;
 	}
 
-	public static function loadFromJson(jsonInput:String, ?folder:String):SwagSong
+	public static function loadFromJson(jsonInput:String, ?folder:String, ?skipStage:Bool = false):SwagSong
 	{
 		var rawJson = null;
 		
@@ -152,7 +154,7 @@ class Song
 				daBpm = songData.bpm; */
 
 		var songJson:Dynamic = parseJSONshit(rawJson);
-		if(jsonInput != 'events') StageData.loadDirectory(songJson);
+		if(jsonInput != 'events' && !skipStage) StageData.loadDirectory(songJson);
 		onLoadJson(songJson);
 		return songJson;
 	}

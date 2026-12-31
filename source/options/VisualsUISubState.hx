@@ -38,6 +38,23 @@ class VisualsUISubState extends BaseOptionsMenu
 			'bool');
 		addOption(option);
 
+		var option:Option = new Option('Graph Quality',
+			"How many bars the Freeplay density graph uses.\nHigher is more detailed.",
+			'graphQuality',
+			'int');
+		option.minValue = 50;
+		option.maxValue = 600;
+		option.changeValue = 10;
+		option.scrollSpeed = 100;
+		option.displayFormat = '%v bars';
+		addOption(option);
+
+		var option:Option = new Option('Chart Editor optimisation',
+			"If checked, the chart editor doesn't draw notes that are within 2 pixels\nof another note in the same lane. Faster on dense charts.",
+			'chartRenderLimit',
+			'bool');
+		addOption(option);
+
 		var option:Option = new Option('Note Color By Quantization',
 			"If checked, colors notes based on their beat division.",
 			'noteQuantization',
@@ -53,6 +70,12 @@ class VisualsUISubState extends BaseOptionsMenu
 		var option:Option = new Option('Hide HUD',
 			'If checked, hides most HUD elements.',
 			'hideHud',
+			'bool');
+		addOption(option);
+
+		var option:Option = new Option('Judgement Counter',
+			"If checked, shows Sick / Good / Bad / Shit / Miss counts on the side of the screen.",
+			'judgementCounter',
 			'bool');
 		addOption(option);
 

@@ -40,6 +40,8 @@ class FreeplayState extends MusicBeatState
 	var intendedScore:Int = 0;
 	var intendedRating:Float = 0;
 
+	var songInfoPanel:SongInfoPanel;
+
 	private var grpSongs:FlxTypedGroup<Alphabet>;
 	private var curPlaying:Bool = false;
 
@@ -162,6 +164,13 @@ class FreeplayState extends MusicBeatState
 		changeSelection();
 		changeDiff();
 
+		function showSongInfo():Void
+		{
+			var songLowercase:String = Paths.formatToSongPath(songs[curSelected].songName);
+			var jsonName:String = Highscore.formatSong(songLowercase, curDifficulty);
+			songInfoPanel.showSong(songs[curSelected].songName, CoolUtil.difficulties[curDifficulty], songLowercase, jsonName);
+		}
+
 		var swag:Alphabet = new Alphabet(1, 0, "swag");
 
 		// JUST DOIN THIS SHIT FOR TESTING!!!
@@ -196,6 +205,8 @@ class FreeplayState extends MusicBeatState
 		text.setFormat(Paths.font("vcr.ttf"), size, FlxColor.WHITE, RIGHT);
 		text.scrollFactor.set();
 		add(text);
+		songInfoPanel = new SongInfoPanel();
+		add(songInfoPanel);
 		super.create();
 	}
 
@@ -236,6 +247,18 @@ class FreeplayState extends MusicBeatState
 	var holdTime:Float = 0;
 	override function update(elapsed:Float)
 	{
+		if (controls.BACK && songInfoPanel != null && songInfoPanel.isOpen)
+		{
+			songInfoPanel.hide(); // Back closes the panel first instead of leaving the menu
+			super.update(elapsed);
+			return;
+		}
+
+		if (FlxG.keys.justPressed.SHIFT && songInfoPanel != null)
+		{
+			if (songInfoPanel.isOpen) songInfoPanel.hide();
+			else showSongInfo();
+		}
 		if (FlxG.sound.music.volume < 0.7)
 		{
 			FlxG.sound.music.volume += 0.5 * FlxG.elapsed;
@@ -422,6 +445,13 @@ class FreeplayState extends MusicBeatState
 		PlayState.storyDifficulty = curDifficulty;
 		diffText.text = '< ' + CoolUtil.difficultyString() + ' >';
 		positionHighscore();
+	}
+
+	function showSongInfo():Void
+	{
+		var songLowercase:String = Paths.formatToSongPath(songs[curSelected].songName);
+		var jsonName:String = Highscore.formatSong(songLowercase, curDifficulty);
+		songInfoPanel.showSong(songs[curSelected].songName, CoolUtil.difficulties[curDifficulty], songLowercase, jsonName);
 	}
 
 	function changeSelection(change:Int = 0, playSound:Bool = true)

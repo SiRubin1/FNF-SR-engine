@@ -58,7 +58,14 @@ class Note extends FlxSprite
 	public var lateHitMult:Float = 1;
 	public var lowPriority:Bool = false;
 
+	public static var scaleMult:Float = 1;
 	public static var swagWidth:Float = 160 * 0.7;
+
+	public static function setKeyCount(keys:Int):Void
+	{
+		scaleMult = keys > 4 ? 4 / keys : 1;
+		swagWidth = 160 * 0.7 * scaleMult;
+	}
 	public static var cachedFrames:Map<String, flixel.graphics.frames.FlxAtlasFrames> = [];
 
 	private var colArray:Array<String> = ['purple', 'blue', 'green', 'red'];
@@ -98,6 +105,15 @@ class Note extends FlxSprite
 
 	public var hitsoundDisabled:Bool = false;
 
+	public var customColor:Int = -1;
+
+	public function setCustomColor(rgb:Int):Void
+	{
+		customColor = rgb;
+		colorSwap = ColorSwap.getForced(rgb);
+		shader = colorSwap.shader;
+	}
+
 	private function set_multSpeed(value:Float):Float
 	{
 		resizeByRatio(value / multSpeed);
@@ -128,11 +144,10 @@ class Note extends FlxSprite
 	private function set_noteType(value:String):String
 	{
 		noteSplashTexture = PlayState.SONG.splashSkin;
-		if (noteData > -1 && noteData < ClientPrefs.data.arrowHSV.length)
+		if (noteData > -1)
 		{
-			setColorSwap(ClientPrefs.data.arrowHSV[noteData][0] / 360,
-				ClientPrefs.data.arrowHSV[noteData][1] / 100,
-				ClientPrefs.data.arrowHSV[noteData][2] / 100);
+			var hsv:Array<Int> = ClientPrefs.data.arrowHSV[noteData % 4];
+			setColorSwap(hsv[0] / 360, hsv[1] / 100, hsv[2] / 100);
 		}
 
 		if (noteData > -1 && noteType != value)
@@ -175,11 +190,13 @@ class Note extends FlxSprite
 	{
 		colorSwap = ColorSwap.getShared(h, s, b);
 		shader = colorSwap.shader;
+		shader = null; // TEST ONLY, remove after
 	}
 
 	public function new(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false, ?inEditor:Bool = false)
 	{
 		super();
+		moves = false;
 
 		if (prevNote == null)
 			prevNote = this;
@@ -203,7 +220,7 @@ class Note extends FlxSprite
 			setColorSwap(0, 0, 0);
 
 			x += swagWidth * (noteData);
-			if (!isSustainNote && noteData > -1 && noteData < 4)
+			if (!isSustainNote && noteData > -1)
 			{ // Doing this 'if' check to fix the warnings on Senpai songs
 				var animToPlay:String = '';
 				animToPlay = colArray[noteData % 4];
@@ -364,29 +381,32 @@ class Note extends FlxSprite
 
 	function loadNoteAnims()
 	{
-		animation.addByPrefix(colArray[noteData] + 'Scroll', colArray[noteData] + '0');
+		var col:String = colArray[noteData % 4];
+		animation.addByPrefix(col + 'Scroll', col + '0');
 
 		if (isSustainNote)
 		{
 			animation.addByPrefix('purpleholdend', 'pruple end hold'); // ?????
-			animation.addByPrefix(colArray[noteData] + 'holdend', colArray[noteData] + ' hold end');
-			animation.addByPrefix(colArray[noteData] + 'hold', colArray[noteData] + ' hold piece');
+			animation.addByPrefix(col + 'holdend', col + ' hold end');
+			animation.addByPrefix(col + 'hold', col + ' hold piece');
 		}
 
-		setGraphicSize(Std.int(width * 0.7));
+		setGraphicSize(Std.int(width * 0.7 * scaleMult));
 		updateHitbox();
 	}
 
 	function loadPixelNoteAnims()
 	{
+		var col:String = colArray[noteData % 4];
+		var idx:Int = pixelInt[noteData % 4];
 		if (isSustainNote)
 		{
-			animation.add(colArray[noteData] + 'holdend', [pixelInt[noteData] + 4]);
-			animation.add(colArray[noteData] + 'hold', [pixelInt[noteData]]);
+			animation.add(col + 'holdend', [idx + 4]);
+			animation.add(col + 'hold', [idx]);
 		}
 		else
 		{
-			animation.add(colArray[noteData] + 'Scroll', [pixelInt[noteData] + 4]);
+			animation.add(col + 'Scroll', [idx + 4]);
 		}
 	}
 
